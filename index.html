@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Output Quality Gate — Demo</title>
+<style>
+:root{--navy:#14243a;--teal:#087e8b;--bg:#f3f6f8;--ink:#243244;--muted:#637181;--line:#d9e2e8;--white:#fff;--red:#a53d3d;--amber:#8a5a00;--green:#176b4d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--navy);color:#fff;padding:28px max(22px,calc((100% - 1000px)/2))}
+header .eyebrow{color:#8bd1d5;text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.1;margin:7px 0}header p{margin:8px 0 0;color:#d5e1eb;max-width:720px}
+main{max-width:1000px;margin:24px auto;padding:0 18px 40px;display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 5px 18px #182b3d0a}
+h2{font-size:18px;margin:0 0 12px;color:var(--navy)}label{display:block;font-weight:650;font-size:13px;margin:12px 0 5px}
+input,textarea{width:100%;border:1px solid #bac8d2;border-radius:8px;padding:10px;font:inherit;color:var(--ink);background:white}
+textarea{min-height:145px;resize:vertical}.hint{font-size:12px;color:var(--muted);margin-top:5px}
+button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;margin:12px 7px 0 0}
+.primary{background:var(--teal);color:#fff}.secondary{background:#e9eff3;color:var(--navy)}
+.status{border-radius:10px;padding:12px;margin:12px 0;font-weight:750}
+.pass{background:#e8f5ee;color:var(--green)}.hold{background:#fff2dc;color:var(--amber)}.fail{background:#fae9e9;color:var(--red)}
+ul{padding-left:20px;margin:8px 0}li{margin:5px 0}.small{font-size:12px;color:var(--muted)}
+.pill{display:inline-block;border:1px solid var(--line);padding:3px 8px;border-radius:99px;font-size:12px;margin:3px 3px 3px 0}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="eyebrow">Self-directed portfolio prototype · mock data only</div><h1>AI Output Quality Gate</h1>
+<p>A human-in-the-loop review step for AI-drafted customer follow-ups. Catch price mismatches and missing details before a message is sent.</p></header>
+<main>
+<section class="card"><h2>1. Review an AI-generated draft</h2>
+<div class="pill">Sample product: Growth Audit</div><div class="pill">Approved price: $499</div>
+<label for="customer">Customer name</label><input id="customer" value="Jordan Lee">
+<label for="product">Product / service</label><input id="product" value="Growth Audit">
+<label for="price">Price quoted in draft (USD)</label><input id="price" type="number" min="0" step="0.01" value="449">
+<label for="email">Customer email</label><input id="email" type="email" value="jordan@example.com">
+<label for="draft">Draft message</label><textarea id="draft">Hi Jordan, thanks for your interest in our Growth Audit. The price is $449. Reply here if you would like to book a short call.</textarea>
+<div class="hint">Try changing the quoted price to $499, or remove the customer name/email to test a missing-field hold.</div>
+<button class="primary" onclick="runCheck()">Run quality checks</button><button class="secondary" onclick="resetDemo()">Reset sample</button>
+</section>
+<section class="card"><h2>2. Quality-control decision</h2><div id="status" class="status hold">Awaiting review</div>
+<div id="summary">Run the checks to see whether this draft can move forward.</div>
+<h2 style="margin-top:22px">3. Human decision</h2>
+<p class="small">The prototype never sends an email. A person remains responsible for approving or correcting the draft.</p>
+<button class="primary" onclick="humanDecision('Approved for a human to send')">Mark reviewed: approve</button>
+<button class="secondary" onclick="humanDecision('Returned for correction')">Return for correction</button>
+<div id="decision" class="small" aria-live="polite"></div>
+</section>
+<section class="card" style="grid-column:1/-1"><h2>How the workflow is designed</h2>
+<ul><li><b>Input:</b> AI-generated follow-up draft plus customer and approved product data.</li><li><b>Validation:</b> required-field checks, product match, price comparison and basic email presence.</li><li><b>Routing:</b> pass only when checks are clean; otherwise hold for human correction.</li><li><b>Human control:</b> no automatic sending; the operator reviews the result and owns the final decision.</li></ul>
+<p class="small">Limitations: this is a front-end demonstration using fixed mock reference data and simple validation rules. It does not call ChatGPT/Claude, connect to a CRM, store customer data or send messages. A production version would require authenticated integrations, access controls, audit logs, robust testing and approved business rules.</p>
+</section></main>
+<script>
+const approved={ "Growth Audit":499 };
+function runCheck(){
+ const name=document.getElementById('customer').value.trim(), product=document.getElementById('product').value.trim();
+ const price=Number(document.getElementById('price').value), email=document.getElementById('email').value.trim();
+ const draft=document.getElementById('draft').value.trim(); let issues=[];
+ if(!name)issues.push("Customer name is missing.");
+ if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))issues.push("Customer email is missing or invalid.");
+ if(!draft)issues.push("Draft message is empty.");
+ if(!(product in approved))issues.push("Product is not in the approved reference list.");
+ else if(price!==approved[product])issues.push("Price mismatch: draft says $"+price.toFixed(2)+", approved price is $"+approved[product].toFixed(2)+".");
+ const status=document.getElementById('status'), summary=document.getElementById('summary');
+ if(issues.length){status.className='status hold';status.textContent='HOLD — human correction required';summary.innerHTML='<b>Checks raised '+issues.length+' issue(s):</b><ul>'+issues.map(x=>'<li>'+x+'</li>').join('')+'</ul><b>Next step:</b> correct the draft or reference data, then run the checks again.';}
+ else{status.className='status pass';status.textContent='PASS — ready for human review';summary.innerHTML='Required fields are present and the quoted price matches the approved reference. This is not an automatic send approval; a person must still review the message.';}
+ document.getElementById('decision').textContent='';
+}
+function humanDecision(s){document.getElementById('decision').textContent='Human review recorded in this demo: '+s+'. No message was sent.';}
+function resetDemo(){document.getElementById('customer').value='Jordan Lee';document.getElementById('product').value='Growth Audit';document.getElementById('price').value='449';document.getElementById('email').value='jordan@example.com';document.getElementById('draft').value='Hi Jordan, thanks for your interest in our Growth Audit. The price is $449. Reply here if you would like to book a short call.';document.getElementById('status').className='status hold';document.getElementById('status').textContent='Awaiting review';document.getElementById('summary').textContent='Run the checks to see whether this draft can move forward.';document.getElementById('decision').textContent='';}
+</script></body></html>
